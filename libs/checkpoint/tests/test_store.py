@@ -486,6 +486,52 @@ def test_search_pages_match_full_listing() -> None:
     )
 
 
+def test_vector_update_with_index_false_clears_stale_embedding(
+    fake_embeddings: CharacterEmbeddings,
+) -> None:
+    store = InMemoryStore(
+        index={
+            "dims": fake_embeddings.dims,
+            "embed": fake_embeddings,
+            "fields": ["text"],
+        }
+    )
+    store.put(("test",), "doc1", {"text": "apple pie"})
+    assert store.search(("test",), query="apple pie")[0].score is not None
+
+    store.put(("test",), "doc1", {"other": "zzz"}, index=False)
+    result = store.search(("test",), query="apple pie")[0]
+    assert result.key == "doc1"
+    assert result.score is None
+
+    store.put(("test",), "doc1", {"text": "apple pie"})
+    assert store.search(("test",), query="apple pie")[0].score is not None
+
+    store.put(("test",), "doc1", {"other": "zzz"})
+    result = store.search(("test",), query="apple pie")[0]
+    assert result.key == "doc1"
+    assert result.score is None
+
+
+async def test_async_vector_update_with_index_false_clears_stale_embedding(
+    fake_embeddings: CharacterEmbeddings,
+) -> None:
+    store = InMemoryStore(
+        index={
+            "dims": fake_embeddings.dims,
+            "embed": fake_embeddings,
+            "fields": ["text"],
+        }
+    )
+    await store.aput(("test",), "doc1", {"text": "apple pie"})
+    assert (await store.asearch(("test",), query="apple pie"))[0].score is not None
+
+    await store.aput(("test",), "doc1", {"other": "zzz"}, index=False)
+    result = (await store.asearch(("test",), query="apple pie"))[0]
+    assert result.key == "doc1"
+    assert result.score is None
+
+
 def test_vector_search_scores_every_item(fake_embeddings: CharacterEmbeddings) -> None:
     store = InMemoryStore(
         index={"dims": fake_embeddings.dims, "embed": fake_embeddings}
